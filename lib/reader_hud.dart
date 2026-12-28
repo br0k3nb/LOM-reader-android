@@ -94,20 +94,18 @@ class _ReaderXpHudState extends State<ReaderXpHud>
                   child: ConfettiBurst(key: ValueKey(_burstKey), count: 40),
                 ),
               Container(
-                padding: const EdgeInsets.fromLTRB(8, 8, 14, 8),
+                padding: const EdgeInsets.fromLTRB(9, 8, 15, 8),
                 decoration: BoxDecoration(
-                  color: panel.withValues(alpha: .94),
+                  color: panelElevated.withValues(alpha: .96),
                   borderRadius: BorderRadius.circular(50),
                   border: Border.all(
-                    color: (met ? const Color(0xff80bea4) : gold).withValues(
-                      alpha: .35,
-                    ),
+                    color: (met ? sageGreen : gold).withValues(alpha: .38),
                   ),
                   boxShadow: const [
                     BoxShadow(
-                      color: Color(0x66000000),
-                      blurRadius: 14,
-                      offset: Offset(0, 4),
+                      color: Color(0x80000000),
+                      blurRadius: 20,
+                      offset: Offset(0, 6),
                     ),
                   ],
                 ),
@@ -117,14 +115,17 @@ class _ReaderXpHudState extends State<ReaderXpHud>
                     GlowRing(
                       value: habits.todayGoalProgress,
                       size: 38,
-                      stroke: 4,
+                      stroke: 3.8,
+                      track: surfaceRecessed,
                       colors: met
-                          ? const [Color(0xff4f8f74), Color(0xff9fe0c4)]
-                          : const [Color(0xffb89a5c), Color(0xffffe2a3)],
+                          ? const [Color(0xff3c9a75), sageGreen]
+                          : const [goldDeep, Color(0xffffe5a8)],
                       child: Icon(
-                        met ? Icons.check_rounded : Icons.local_fire_department,
+                        met
+                            ? Icons.check_rounded
+                            : Icons.local_fire_department_rounded,
                         size: 18,
-                        color: met ? const Color(0xff80bea4) : tier.color,
+                        color: met ? sageGreen : tier.color,
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -152,6 +153,7 @@ class _ReaderXpHudState extends State<ReaderXpHud>
                                     color: gold,
                                     fontWeight: FontWeight.w700,
                                     fontSize: 14,
+                                    fontFeatures: tabularFigures,
                                   ),
                                 ),
                               ),
@@ -163,7 +165,11 @@ class _ReaderXpHudState extends State<ReaderXpHud>
                           met
                               ? 'Goal complete · ${habits.todayXp} XP'
                               : '${habits.todayXp}/${habits.goalTargetXp} XP today',
-                          style: const TextStyle(color: muted, fontSize: 11),
+                          style: const TextStyle(
+                            color: muted,
+                            fontSize: 11,
+                            fontFeatures: tabularFigures,
+                          ),
                         ),
                       ],
                     ),
@@ -177,20 +183,28 @@ class _ReaderXpHudState extends State<ReaderXpHud>
                         decoration: BoxDecoration(
                           color:
                               (session?.focus == true
-                                      ? const Color(0xffb28dff)
+                                      ? const Color(0xffb794f6)
                                       : tier.color)
                                   .withValues(alpha: .16),
                           borderRadius: BorderRadius.circular(50),
+                          border: Border.all(
+                            color:
+                                (session?.focus == true
+                                        ? const Color(0xffb794f6)
+                                        : tier.color)
+                                    .withValues(alpha: .32),
+                          ),
                         ),
                         child: Text(
                           '${session?.focus == true ? 'FOCUS ' : ''}×${(1 + g.bonusPct / 100).toStringAsFixed(2)}',
                           style: TextStyle(
                             color: session?.focus == true
-                                ? const Color(0xffb28dff)
+                                ? const Color(0xffb794f6)
                                 : tier.color,
                             fontSize: 10,
                             fontWeight: FontWeight.w800,
                             letterSpacing: .5,
+                            fontFeatures: tabularFigures,
                           ),
                         ),
                       ),

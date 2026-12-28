@@ -55,7 +55,7 @@ class _ReaderScreenState extends State<ReaderScreen>
     server = ReaderServer(widget.library)..edition = edition;
     controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(const Color(0xff121c22))
+      ..setBackgroundColor(ink)
       ..addJavaScriptChannel(
         'NativeReader',
         onMessageReceived: (message) {
@@ -232,12 +232,29 @@ class _ReaderScreenState extends State<ReaderScreen>
     final result = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Bookmark · Chapter ${chapter.slug}'),
-        content: TextField(
-          controller: input,
-          maxLines: 4,
-          maxLength: 10000,
-          decoration: const InputDecoration(hintText: 'Optional note'),
+        title: Text(
+          'Bookmark · Chapter ${chapter.slug}',
+          style: serifStyle(fontSize: 22, fontWeight: FontWeight.w600),
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              chapter.title,
+              style: const TextStyle(color: muted, fontSize: 12.5),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: input,
+              maxLines: 4,
+              maxLength: 10000,
+              decoration: const InputDecoration(
+                hintText: 'Optional note',
+                counterText: '',
+              ),
+            ),
+          ],
         ),
         actions: [
           if (existing != null)
@@ -319,131 +336,223 @@ class _ReaderScreenState extends State<ReaderScreen>
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: false,
-    onPopInvokedWithResult: (didPop, result) async {
-      if (didPop) return;
-      if (fullscreen) {
-        await _setFullscreen(false);
-        return;
-      }
-      await _flushProgress();
-      if (ready) {
-        await controller.runJavaScript(
-          "window.dispatchEvent(new Event('pagehide'));",
-        );
-      }
-      if (context.mounted) Navigator.pop(context);
-    },
-    child: Scaffold(
-      appBar: fullscreen
-          ? null
-          : AppBar(
-              title: AnimatedSwitcher(
+  Widget build(BuildContext context) {
+    final isBookmarked = widget.state.bookmarks.containsKey(chapter.key);
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) return;
+        if (fullscreen) {
+          await _setFullscreen(false);
+          return;
+        }
+        await _flushProgress();
+        if (ready) {
+          await controller.runJavaScript(
+            "window.dispatchEvent(new Event('pagehide'));",
+          );
+        }
+        if (context.mounted) Navigator.pop(context);
+      },
+      child: Scaffold(
+        appBar: fullscreen
+            ? null
+            : AppBar(
+                toolbarHeight: 58,
+                titleSpacing: 4,
+                title: AnimatedSwitcher(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 220),
+                  child: Column(
+                    key: ValueKey(chapter.key),
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${edition.book.toUpperCase()} · Chapter ${chapter.slug}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: tabularFigures,
+                        ),
+                      ),
+                      Text(
+                        chapter.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: muted, fontSize: 11.5),
+                      ),
+                    ],
+                  ),
+                ),
+                bottom: const PreferredSize(
+                  preferredSize: Size.fromHeight(1),
+                  child: Divider(height: 1, color: strokeSubtle),
+                ),
+                actions: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: Tooltip(
+                      message: offline ? 'Reading offline' : 'Reading online',
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: (offline ? sageGreen : gold).withValues(
+                            alpha: .11,
+                          ),
+                          borderRadius: BorderRadius.circular(50),
+                          border: Border.all(
+                            color: (offline ? sageGreen : gold).withValues(
+                              alpha: .26,
+                            ),
+                          ),
+                        ),
+                        child: Icon(
+                          offline
+                              ? Icons.offline_pin_rounded
+                              : Icons.public_rounded,
+                          size: 16,
+                          color: offline ? sageGreen : gold,
+                        ),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Bookmark and note',
+                    onPressed: loading || error != null ? null : _bookmark,
+                    icon: Icon(
+                      isBookmarked
+                          ? Icons.bookmark_rounded
+                          : Icons.bookmark_border_rounded,
+                      color: isBookmarked ? gold : inkText,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                ],
+              ),
+        body: SafeArea(
+          child: Stack(
+            children: [
+              AnimatedOpacity(
+                opacity: loading || error != null ? 0 : 1,
                 duration: MediaQuery.disableAnimationsOf(context)
                     ? Duration.zero
-                    : const Duration(milliseconds: 220),
-                child: Text(
-                  '${edition.book.toUpperCase()} · Chapter ${chapter.slug}',
-                  key: ValueKey(chapter.key),
-                  style: const TextStyle(fontSize: 16),
-                ),
+                    : const Duration(milliseconds: 240),
+                child: WebViewWidget(controller: controller),
               ),
-              actions: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Tooltip(
-                    message: offline ? 'Reading offline' : 'Reading online',
-                    child: Icon(
-                      offline ? Icons.offline_pin_outlined : Icons.public,
-                      size: 20,
+              if (loading)
+                Positioned.fill(
+                  child: ColoredBox(
+                    color: Theme.of(context).scaffoldBackgroundColor,
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 82,
+                            height: 82,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: RadialGradient(
+                                colors: [
+                                  gold.withValues(alpha: .16),
+                                  gold.withValues(alpha: 0),
+                                ],
+                              ),
+                              border: Border.all(
+                                color: gold.withValues(alpha: .22),
+                              ),
+                            ),
+                            child: Image.asset(
+                              'assets/brand/seer.webp',
+                              width: 52,
+                              height: 52,
+                            ),
+                          ),
+                          const SizedBox(height: 22),
+                          const SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'Opening chapter ${chapter.slug}',
+                            style: const TextStyle(
+                              color: muted,
+                              fontSize: 13,
+                              fontFeatures: tabularFigures,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-                IconButton(
-                  tooltip: 'Bookmark and note',
-                  onPressed: loading || error != null ? null : _bookmark,
-                  icon: Icon(
-                    widget.state.bookmarks.containsKey(chapter.key)
-                        ? Icons.bookmark
-                        : Icons.bookmark_border,
-                  ),
+              if (widget.habits != null && !loading && error == null)
+                Positioned(
+                  right: 14,
+                  bottom: 18,
+                  child: ReaderXpHud(habits: widget.habits!),
                 ),
-              ],
-            ),
-      body: SafeArea(
-        child: Stack(
-          children: [
-            AnimatedOpacity(
-              opacity: loading || error != null ? 0 : 1,
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : const Duration(milliseconds: 240),
-              child: WebViewWidget(controller: controller),
-            ),
-            if (loading)
-              Positioned.fill(
-                child: ColoredBox(
-                  color: Theme.of(context).scaffoldBackgroundColor,
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Image.asset(
-                          'assets/brand/seer.webp',
-                          width: 64,
-                          height: 64,
-                        ),
-                        const SizedBox(height: 24),
-                        const SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                        const SizedBox(height: 18),
-                        Text(
-                          'Opening chapter ${chapter.slug}',
-                          style: const TextStyle(color: muted, fontSize: 13),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            if (widget.habits != null && !loading && error == null)
-              Positioned(
-                right: 14,
-                bottom: 18,
-                child: ReaderXpHud(habits: widget.habits!),
-              ),
-            if (error != null)
-              Positioned.fill(
-                child: ColoredBox(
-                  color: Theme.of(context).scaffoldBackgroundColor,
-                  child: Center(
-                    child: Card(
+              if (error != null)
+                Positioned.fill(
+                  child: ColoredBox(
+                    color: Theme.of(context).scaffoldBackgroundColor,
+                    child: Center(
                       child: Padding(
                         padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(error!),
-                            const SizedBox(height: 16),
-                            FilledButton(
-                              onPressed: () =>
-                                  ready ? _open(edition, chapter) : _start(),
-                              child: const Text('Retry'),
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 380),
+                          child: ReaderPanel(
+                            margin: EdgeInsets.zero,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconCapsule(
+                                  Icons.cloud_off_rounded,
+                                  color: Theme.of(context).colorScheme.error,
+                                  size: 48,
+                                  iconSize: 22,
+                                ),
+                                const SizedBox(height: 16),
+                                Text(
+                                  error!,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    color: muted,
+                                    height: 1.5,
+                                    fontSize: 13.5,
+                                  ),
+                                ),
+                                const SizedBox(height: 18),
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: FilledButton(
+                                    onPressed: () => ready
+                                        ? _open(edition, chapter)
+                                        : _start(),
+                                    child: const Text('Retry'),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

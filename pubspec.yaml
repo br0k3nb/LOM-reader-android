@@ -31,6 +31,16 @@ flutter:
         - asset: assets/brand/Roboto.ttf
         - asset: assets/brand/Roboto-Italic.ttf
           style: italic
+    - family: ReaderSerif
+      fonts:
+        - asset: assets/brand/CrimsonPro-Regular.ttf
+          weight: 400
+        - asset: assets/brand/CrimsonPro-Medium.ttf
+          weight: 500
+        - asset: assets/brand/CrimsonPro-SemiBold.ttf
+          weight: 600
+        - asset: assets/brand/CrimsonPro-Bold.ttf
+          weight: 700
   assets:
     - assets/reader/
     - assets/reader/assets/

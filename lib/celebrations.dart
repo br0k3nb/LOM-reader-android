@@ -27,7 +27,8 @@ Future<T?> showRewardDialog<T>(
   }
 }
 
-/// Shared frame for full-screen moments: a dialog with confetti behind it.
+/// Shared frame for full-screen moments: an obsidian-glass dialog with radial
+/// accent glow and confetti behind it.
 class CelebrationFrame extends StatelessWidget {
   const CelebrationFrame({
     super.key,
@@ -47,20 +48,38 @@ class CelebrationFrame extends StatelessWidget {
     children: [
       if (confetti) const Positioned.fill(child: ConfettiBurst()),
       Dialog(
-        backgroundColor: panel,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(28),
-          side: BorderSide(color: accent.withValues(alpha: .4)),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(24, 26, 24, 20),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(28),
+            gradient: RadialGradient(
+              center: const Alignment(0, -.75),
+              radius: 1.25,
+              colors: [
+                Color.lerp(panelElevated, accent, .18)!,
+                panel,
+                const Color(0xff0d121a),
+              ],
+            ),
+            border: Border.all(color: accent.withValues(alpha: .42)),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x88000000),
+                blurRadius: 32,
+                offset: Offset(0, 16),
+              ),
+            ],
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               ...children,
-              const SizedBox(height: 18),
+              const SizedBox(height: 20),
               SizedBox(
                 width: double.infinity,
+                height: 48,
                 child: FilledButton(
                   onPressed: () => Navigator.pop(context),
                   child: Text(action),
@@ -104,7 +123,7 @@ class LevelUpDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final ascended = sequence != null;
     final rank = ascended ? sequenceNames[9 - sequence!] : null;
-    final accent = ascended ? const Color(0xffb28dff) : gold;
+    final accent = ascended ? const Color(0xffb794f6) : gold;
     return CelebrationFrame(
       accent: accent,
       children: [
@@ -123,19 +142,24 @@ class LevelUpDialog extends StatelessWidget {
                   end: Alignment.bottomRight,
                   colors: [accent, Color.lerp(accent, ink, .55)!],
                 ),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: .3),
+                  width: 1.5,
+                ),
                 boxShadow: [
                   BoxShadow(
-                    color: accent.withValues(alpha: .45),
-                    blurRadius: 24,
+                    color: accent.withValues(alpha: .48),
+                    blurRadius: 26,
                   ),
                 ],
               ),
               child: Text(
                 '$level',
-                style: const TextStyle(
-                  fontSize: 40,
+                style: serifStyle(
+                  fontSize: 42,
                   fontWeight: FontWeight.w700,
                   color: ink,
+                  fontFeatures: tabularFigures,
                 ),
               ),
             ),
@@ -145,8 +169,8 @@ class LevelUpDialog extends StatelessWidget {
           ascended ? 'SEQUENCE $sequence REACHED' : 'LEVEL UP',
           style: TextStyle(
             color: accent,
-            fontSize: 12,
-            letterSpacing: 2,
+            fontSize: 11.5,
+            letterSpacing: 2.2,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -154,7 +178,7 @@ class LevelUpDialog extends StatelessWidget {
         Text(
           ascended ? rank! : 'Level $level · ${levelTitle(level)}',
           textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
+          style: serifStyle(fontSize: 26, fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 10),
         Text(
@@ -183,8 +207,8 @@ class AchievementsDialog extends StatelessWidget {
             : '${unlocked.length} ACHIEVEMENTS UNLOCKED',
         style: const TextStyle(
           color: gold,
-          fontSize: 12,
-          letterSpacing: 2,
+          fontSize: 11.5,
+          letterSpacing: 2.2,
           fontWeight: FontWeight.w700,
         ),
       ),
@@ -197,32 +221,38 @@ class AchievementsDialog extends StatelessWidget {
               for (var i = 0; i < unlocked.length; i++)
                 PopIn(
                   delay: 120 + i * 140,
-                  child: Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
+                  child: Container(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: surfaceRecessed,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: strokeSubtle),
+                    ),
                     child: Row(
                       children: [
                         Shine(
                           child: Container(
-                            width: 56,
-                            height: 56,
+                            width: 52,
+                            height: 52,
                             decoration: BoxDecoration(
                               gradient: LinearGradient(
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
                                 colors: [
-                                  gold.withValues(alpha: .34),
+                                  gold.withValues(alpha: .32),
                                   gold.withValues(alpha: .08),
                                 ],
                               ),
-                              borderRadius: BorderRadius.circular(17),
+                              borderRadius: BorderRadius.circular(15),
                               border: Border.all(
-                                color: gold.withValues(alpha: .6),
+                                color: gold.withValues(alpha: .55),
                               ),
                             ),
                             child: Icon(
                               unlocked[i].icon,
                               color: gold,
-                              size: 26,
+                              size: 25,
                             ),
                           ),
                         ),
@@ -235,7 +265,7 @@ class AchievementsDialog extends StatelessWidget {
                                 unlocked[i].title,
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w600,
-                                  fontSize: 15,
+                                  fontSize: 14.5,
                                 ),
                               ),
                               const SizedBox(height: 3),
@@ -336,13 +366,30 @@ class _ChestDialogState extends State<ChestDialog>
             ),
           ),
         Dialog(
-          backgroundColor: panel,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(28),
-            side: BorderSide(color: color.withValues(alpha: .45)),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(24, 26, 24, 20),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(28),
+              gradient: RadialGradient(
+                center: const Alignment(0, -.7),
+                radius: 1.25,
+                colors: [
+                  Color.lerp(panelElevated, color, .20)!,
+                  panel,
+                  const Color(0xff0d121a),
+                ],
+              ),
+              border: Border.all(color: color.withValues(alpha: .45)),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x88000000),
+                  blurRadius: 32,
+                  offset: Offset(0, 16),
+                ),
+              ],
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -352,8 +399,8 @@ class _ChestDialogState extends State<ChestDialog>
                       : '${r.rarity.toUpperCase()} CHEST',
                   style: TextStyle(
                     color: color,
-                    fontSize: 12,
-                    letterSpacing: 2,
+                    fontSize: 11.5,
+                    letterSpacing: 2.2,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -403,11 +450,9 @@ class _ChestDialogState extends State<ChestDialog>
                         : '+${r.xp} XP',
                     key: ValueKey(r == null),
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: r == null ? muted : Colors.white,
-                      fontSize: r == null ? 13 : 18,
-                      fontWeight: r == null ? FontWeight.w400 : FontWeight.w600,
-                    ),
+                    style: r == null
+                        ? const TextStyle(color: muted, fontSize: 13)
+                        : serifStyle(fontSize: 22, fontWeight: FontWeight.w600),
                   ),
                 ),
                 if (r != null) ...[
@@ -418,9 +463,10 @@ class _ChestDialogState extends State<ChestDialog>
                     style: TextStyle(color: muted, fontSize: 12),
                   ),
                 ],
-                const SizedBox(height: 18),
+                const SizedBox(height: 20),
                 SizedBox(
                   width: double.infinity,
+                  height: 48,
                   child: r == null
                       ? FilledButton.icon(
                           onPressed: opening ? null : _open,
@@ -459,10 +505,12 @@ class _RewardReveal extends StatelessWidget {
               CountUp(
                 reward.xp,
                 format: (n) => '+$n',
-                style: TextStyle(
-                  fontSize: 44,
+                style: serifStyle(
+                  fontSize: 48,
                   fontWeight: FontWeight.w700,
                   color: color,
+                  fontFeatures: tabularFigures,
+                ).copyWith(
                   shadows: [
                     Shadow(color: color.withValues(alpha: .6), blurRadius: 18),
                   ],
@@ -476,12 +524,12 @@ class _RewardReveal extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.ac_unit, color: Color(0xff9fc2dd), size: 22),
+                  Icon(Icons.ac_unit, color: skyBlue, size: 20),
                   SizedBox(width: 6),
                   Text(
                     '+1 freeze',
                     style: TextStyle(
-                      color: Color(0xff9fc2dd),
+                      color: skyBlue,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -513,8 +561,8 @@ class WeeklyRewardDialog extends StatelessWidget {
         '${tier.name.toUpperCase()} WEEK',
         style: TextStyle(
           color: tier.color,
-          fontSize: 12,
-          letterSpacing: 2,
+          fontSize: 11.5,
+          letterSpacing: 2.2,
           fontWeight: FontWeight.w700,
         ),
       ),
@@ -522,17 +570,18 @@ class WeeklyRewardDialog extends StatelessWidget {
       CountUp(
         tier.rewardXp,
         format: (n) => '+$n XP',
-        style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w600),
+        style: serifStyle(
+          fontSize: 34,
+          fontWeight: FontWeight.w600,
+          fontFeatures: tabularFigures,
+        ),
       ),
       if (tier.freeze)
         const Padding(
           padding: EdgeInsets.only(top: 4),
           child: Text(
             '+1 streak freeze',
-            style: TextStyle(
-              color: Color(0xff9fc2dd),
-              fontWeight: FontWeight.w600,
-            ),
+            style: TextStyle(color: skyBlue, fontWeight: FontWeight.w600),
           ),
         ),
       const SizedBox(height: 10),

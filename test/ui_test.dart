@@ -26,6 +26,12 @@ void main() {
     final fonts = FontLoader('ReaderRoboto')
       ..addFont(rootBundle.load('assets/brand/Roboto.ttf'));
     await fonts.load();
+    final serif = FontLoader('ReaderSerif')
+      ..addFont(rootBundle.load('assets/brand/CrimsonPro-Regular.ttf'))
+      ..addFont(rootBundle.load('assets/brand/CrimsonPro-Medium.ttf'))
+      ..addFont(rootBundle.load('assets/brand/CrimsonPro-SemiBold.ttf'))
+      ..addFont(rootBundle.load('assets/brand/CrimsonPro-Bold.ttf'));
+    await serif.load();
     final icons = FontLoader('MaterialIcons')
       ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
     await icons.load();
@@ -66,6 +72,7 @@ void main() {
           ..active = true
           ..phase = 'Downloading chapters';
         Widget app(Widget child) => MaterialApp(
+          debugShowCheckedModeBanner: false,
           theme: readerTheme().copyWith(
             textTheme: readerTheme().textTheme.apply(
               fontFamily: 'ReaderRoboto',
@@ -271,11 +278,12 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       final key = GlobalKey();
       await tester.pumpWidget(
-        MaterialApp(
-          theme: readerTheme(),
-          home: RepaintBoundary(
-            key: key,
-            child: LibraryHome(supportDirectory: directory),
+        RepaintBoundary(
+          key: key,
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: readerTheme(),
+            home: LibraryHome(supportDirectory: directory),
           ),
         ),
       );
@@ -307,8 +315,19 @@ void main() {
         findsNothing,
       );
       expect(tester.takeException(), isNull);
+      await screenshot(tester, key, 'chapters-360');
       await tester.pageBack();
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Bookmarks').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Keep the clues close.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await screenshot(tester, key, 'bookmarks-360');
+      await tester.tap(find.text('Settings').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Daily goal'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await screenshot(tester, key, 'settings-360');
       await tester.tap(find.text('Downloads').last);
       await tester.pumpAndSettle();
       expect(find.text('Download all editions'), findsOneWidget);
@@ -396,6 +415,7 @@ void main() {
       final key = GlobalKey();
       await tester.pumpWidget(
         MaterialApp(
+          debugShowCheckedModeBanner: false,
           theme: readerTheme(),
           home: Builder(
             builder: (context) => MediaQuery(

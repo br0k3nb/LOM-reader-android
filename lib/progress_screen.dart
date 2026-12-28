@@ -7,17 +7,17 @@ import 'habit_store.dart';
 import 'models.dart';
 import 'motion.dart';
 
-const frost = Color(0xff9fc2dd);
-const sage = Color(0xff80bea4);
-const ember = Color(0xffe8a54b);
-const mystic = Color(0xffb28dff);
-const _cellEmpty = Color(0xff1a252d);
-const _cellBorder = Color(0xff26343f);
-const _dim = Color(0xff4b5a66);
+const frost = Color(0xff7cc4fa);
+const sage = sageGreen;
+const ember = Color(0xfff59e42);
+const mystic = Color(0xffb794f6);
+const _cellEmpty = surfaceRecessed;
+const _cellBorder = strokeBorder;
+const _dim = dimText;
 
-const _goldBar = [Color(0xffb89a5c), Color(0xffffe2a3)];
-const _sageBar = [Color(0xff4f8f74), Color(0xff9fe0c4)];
-const _mysticBar = [Color(0xff7a5cc4), Color(0xffd2bcff)];
+const _goldBar = [goldDeep, Color(0xffffe5a8)];
+const _sageBar = [Color(0xff3c9a75), sageGreen];
+const _mysticBar = [Color(0xff7a5cc4), Color(0xffd7c2ff)];
 
 const _weekdayLetters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const _months = [
@@ -94,7 +94,7 @@ class ProgressScreen extends StatelessWidget {
 
     return ListView(
       key: const PageStorageKey('progress'),
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
       children: [
         MotionEntry(child: StreakHero(habits: habits)),
         if (rescue != null)
@@ -102,13 +102,10 @@ class ProgressScreen extends StatelessWidget {
         SectionLabel(
           'Rewards',
           trailing: waiting > 0
-              ? Text(
+              ? StatusPill(
                   '$waiting ready',
-                  style: const TextStyle(
-                    color: gold,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  icon: Icons.redeem_rounded,
+                  color: gold,
                 )
               : null,
         ),
@@ -122,8 +119,9 @@ class ProgressScreen extends StatelessWidget {
             '$questsDone/${quests.length}',
             style: TextStyle(
               color: questsDone == quests.length ? sage : muted,
-              fontSize: 11,
+              fontSize: 11.5,
               fontWeight: FontWeight.w700,
+              fontFeatures: tabularFigures,
             ),
           ),
         ),
@@ -164,15 +162,17 @@ class ProgressScreen extends StatelessWidget {
           MotionEntry(
             delay: 220,
             child: ReaderPanel(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
               child: Column(
                 children: [
-                  for (final a in next)
+                  for (var i = 0; i < next.length; i++) ...[
+                    if (i > 0) const Divider(indent: 66, endIndent: 16),
                     _NextAchievementTile(
-                      achievement: a,
-                      current: habits.achievementProgress(a),
-                      onTap: () => _showAchievement(context, a, false),
+                      achievement: next[i],
+                      current: habits.achievementProgress(next[i]),
+                      onTap: () => _showAchievement(context, next[i], false),
                     ),
+                  ],
                 ],
               ),
             ),
@@ -183,61 +183,11 @@ class ProgressScreen extends StatelessWidget {
         ),
         MotionEntry(
           delay: 240,
-          child: ReaderPanel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                GlowBar(
-                  value: unlocked.length / achievements.length,
-                  colors: _goldBar,
-                  shimmer: true,
-                ),
-                for (final category in AchievementCategory.values) ...[
-                  const SizedBox(height: 18),
-                  _categoryHeader(category, unlocked),
-                  const SizedBox(height: 12),
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      const gap = 6.0;
-                      final columns =
-                          ((constraints.maxWidth + gap) / (72 + gap))
-                              .floor()
-                              .clamp(3, 8);
-                      final width =
-                          (constraints.maxWidth - gap * (columns - 1)) /
-                          columns;
-                      final inCategory = [
-                        for (final a in achievements)
-                          if (a.category == category) a,
-                      ];
-                      return Wrap(
-                        spacing: gap,
-                        runSpacing: 16,
-                        children: [
-                          for (var i = 0; i < inCategory.length; i++)
-                            PopIn(
-                              delay: 260 + (i * 35).clamp(0, 300),
-                              child: _AchievementBadge(
-                                achievement: inCategory[i],
-                                width: width,
-                                unlocked: unlocked.contains(inCategory[i].id),
-                                progress:
-                                    habits.achievementProgress(inCategory[i]) /
-                                    inCategory[i].target,
-                                onTap: () => _showAchievement(
-                                  context,
-                                  inCategory[i],
-                                  unlocked.contains(inCategory[i].id),
-                                ),
-                              ),
-                            ),
-                        ],
-                      );
-                    },
-                  ),
-                ],
-              ],
-            ),
+          child: _AchievementsPanel(
+            habits: habits,
+            unlocked: unlocked,
+            onTapAchievement: (a, isUnlocked) =>
+                _showAchievement(context, a, isUnlocked),
           ),
         ),
         const Padding(
@@ -249,30 +199,7 @@ class ProgressScreen extends StatelessWidget {
             'Meet your goal to unlock a daily mystery chest; reach 3×, 5× and 7× your goal in a week for bronze, silver and gold. '
             'A banked streak freeze bridges a missed day automatically. Missed more than you could cover? '
             'Earn $rescueGoalMultiplier× your goal on the day you come back to rescue the streak.',
-            style: TextStyle(color: muted, fontSize: 11, height: 1.6),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _categoryHeader(AchievementCategory category, Set<String> unlocked) {
-    final inCategory = achievements.where((a) => a.category == category);
-    final count = inCategory.where((a) => unlocked.contains(a.id)).length;
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            achievementCategoryLabels[category]!,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-          ),
-        ),
-        Text(
-          '$count/${inCategory.length}',
-          style: TextStyle(
-            color: count == inCategory.length ? gold : muted,
-            fontSize: 11,
+            style: TextStyle(color: dimText, fontSize: 11, height: 1.6),
           ),
         ),
       ],
@@ -287,59 +214,85 @@ class ProgressScreen extends StatelessWidget {
     String fmt(int n) => timeMetric ? formatDuration(n) : _thousands(n);
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: panel,
+      backgroundColor: panelElevated,
       showDragHandle: true,
       builder: (context) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 28),
+          padding: const EdgeInsets.fromLTRB(24, 4, 24, 28),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              PopIn(
-                child: Shine(
-                  active: unlocked,
-                  child: _BadgeIcon(
-                    achievement: a,
-                    unlocked: unlocked,
-                    size: 84,
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: unlocked
+                      ? RadialGradient(
+                          colors: [
+                            gold.withValues(alpha: .22),
+                            gold.withValues(alpha: 0),
+                          ],
+                        )
+                      : null,
+                ),
+                child: PopIn(
+                  child: Shine(
+                    active: unlocked,
+                    child: _BadgeIcon(
+                      achievement: a,
+                      unlocked: unlocked,
+                      size: 84,
+                    ),
                   ),
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
+              Text(
+                achievementCategoryLabels[a.category]!.toUpperCase(),
+                style: const TextStyle(
+                  color: gold,
+                  fontSize: 10,
+                  letterSpacing: 1.8,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 6),
               Text(
                 a.title,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                ),
+                style: serifStyle(fontSize: 25, fontWeight: FontWeight.w600),
               ),
               const SizedBox(height: 6),
               Text(
                 a.description,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: muted, fontSize: 13),
+                style: const TextStyle(color: muted, fontSize: 13.5),
               ),
               const SizedBox(height: 18),
               if (unlocked)
                 StatusPill(
                   on == null ? 'Unlocked' : 'Unlocked ${_shortDate(on)}',
-                  icon: Icons.verified,
+                  icon: Icons.verified_rounded,
                   ready: true,
                 )
               else ...[
-                GlowBar(value: current / a.target, height: 8, colors: _goldBar),
-                const SizedBox(height: 8),
+                GlowBar(
+                  value: current / a.target,
+                  height: 8,
+                  colors: _goldBar,
+                  track: surfaceRecessed,
+                ),
+                const SizedBox(height: 10),
                 Text(
                   '${fmt(current)} / ${fmt(a.target)}',
-                  style: const TextStyle(color: muted, fontSize: 12),
+                  style: const TextStyle(
+                    color: inkText,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: tabularFigures,
+                  ),
                 ),
               ],
-              const SizedBox(height: 6),
-              Text(
-                achievementCategoryLabels[a.category]!,
-                style: const TextStyle(color: _dim, fontSize: 11),
-              ),
             ],
           ),
         ),
@@ -357,6 +310,7 @@ class ProgressScreen extends StatelessWidget {
     final bonus = habits.currentBonusPct();
     return ReaderPanel(
       accent: goalMet,
+      accentColor: sage,
       child: Column(
         children: [
           Row(
@@ -365,6 +319,7 @@ class ProgressScreen extends StatelessWidget {
                 value: habits.todayGoalProgress,
                 size: 92,
                 colors: goalMet ? _sageBar : _goldBar,
+                track: surfaceRecessed,
                 child: goalMet
                     ? const PopIn(
                         child: Icon(Icons.check_rounded, color: sage, size: 38),
@@ -375,13 +330,18 @@ class ProgressScreen extends StatelessWidget {
                           CountUp(
                             stats['xp'] as int,
                             style: const TextStyle(
-                              fontSize: 20,
+                              fontSize: 21,
                               fontWeight: FontWeight.w700,
+                              fontFeatures: tabularFigures,
                             ),
                           ),
                           Text(
                             '/ ${goal.xp} XP',
-                            style: const TextStyle(color: muted, fontSize: 10),
+                            style: const TextStyle(
+                              color: muted,
+                              fontSize: 10,
+                              fontFeatures: tabularFigures,
+                            ),
                           ),
                         ],
                       ),
@@ -401,20 +361,24 @@ class ProgressScreen extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       '${goal.label} · ${goal.xp} XP · ${stats['pages']} ${stats['pages'] == 1 ? 'page' : 'pages'} · ${stats['chapters']} ${stats['chapters'] == 1 ? 'chapter' : 'chapters'}',
-                      style: const TextStyle(color: muted, fontSize: 12),
+                      style: const TextStyle(
+                        color: muted,
+                        fontSize: 12,
+                        fontFeatures: tabularFigures,
+                      ),
                     ),
                     const SizedBox(height: 10),
                     Text(
                       goalMet
                           ? 'Goal complete with ${habits.todayXp} XP. Come back tomorrow to keep it going.'
                           : '$remaining XP to go — about ${(remaining / (xpPerPage * (100 + bonus) / 100)).ceil()} pages.',
-                      style: const TextStyle(fontSize: 12, height: 1.5),
+                      style: const TextStyle(fontSize: 12.5, height: 1.5),
                     ),
                     if (goalStreak > 1) ...[
                       const SizedBox(height: 8),
                       StatusPill(
                         '$goalStreak days in a row on goal',
-                        icon: Icons.event_available,
+                        icon: Icons.event_available_rounded,
                         ready: true,
                       ),
                     ],
@@ -423,6 +387,11 @@ class ProgressScreen extends StatelessWidget {
                         alignment: Alignment.centerLeft,
                         child: TextButton(
                           onPressed: onOpenSettings,
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.only(top: 6),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
                           child: const Text('Change goal in Settings'),
                         ),
                       ),
@@ -431,26 +400,32 @@ class ProgressScreen extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               color: _cellEmpty,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: _cellBorder),
+              border: Border.all(
+                color: session?.focus == true
+                    ? mystic.withValues(alpha: .36)
+                    : strokeSubtle,
+              ),
             ),
             child: Column(
               children: [
                 Row(
                   children: [
-                    Icon(
+                    IconCapsule(
                       session?.focus == true
-                          ? Icons.center_focus_strong
+                          ? Icons.center_focus_strong_rounded
                           : Icons.timer_outlined,
-                      size: 18,
+                      size: 32,
+                      iconSize: 17,
+                      radius: 10,
                       color: session?.focus == true ? mystic : gold,
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         session == null
@@ -459,28 +434,42 @@ class ProgressScreen extends StatelessWidget {
                             ? 'In focus · +$focusBonusPct% XP this session'
                             : 'Session ${formatDuration(session.seconds)} · focus in ${(focusMinutes - session.seconds ~/ 60).clamp(1, focusMinutes)}m',
                         style: const TextStyle(
-                          fontSize: 12,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w500,
+                          fontFeatures: tabularFigures,
                         ),
                       ),
                     ),
                     if (bonus > 0)
-                      Text(
-                        '×${(1 + bonus / 100).toStringAsFixed(2)} XP',
-                        style: const TextStyle(
-                          color: gold,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: gold.withValues(alpha: .14),
+                          borderRadius: BorderRadius.circular(50),
+                          border: Border.all(color: gold.withValues(alpha: .3)),
+                        ),
+                        child: Text(
+                          '×${(1 + bonus / 100).toStringAsFixed(2)} XP',
+                          style: const TextStyle(
+                            color: gold,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            fontFeatures: tabularFigures,
+                          ),
                         ),
                       ),
                   ],
                 ),
                 if (session != null) ...[
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
                   GlowBar(
                     value: session.focusProgress,
                     height: 5,
                     colors: _mysticBar,
+                    track: panel,
                     shimmer: session.focus,
                   ),
                 ],
@@ -503,8 +492,8 @@ class ProgressScreen extends StatelessWidget {
           Row(
             children: [
               Container(
-                width: 48,
-                height: 48,
+                width: 50,
+                height: 50,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
@@ -512,22 +501,23 @@ class ProgressScreen extends StatelessWidget {
                     end: Alignment.bottomRight,
                     colors: [
                       gold.withValues(alpha: .28),
-                      gold.withValues(alpha: .06),
+                      gold.withValues(alpha: .08),
                     ],
                   ),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: gold.withValues(alpha: .35)),
+                  borderRadius: BorderRadius.circular(15),
+                  border: Border.all(color: gold.withValues(alpha: .42)),
                 ),
                 child: CountUp(
                   level.level,
-                  style: const TextStyle(
+                  style: serifStyle(
                     color: gold,
-                    fontSize: 19,
+                    fontSize: 24,
                     fontWeight: FontWeight.w700,
+                    fontFeatures: tabularFigures,
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -536,14 +526,18 @@ class ProgressScreen extends StatelessWidget {
                       'Level ${level.level} · ${level.title}',
                       style: const TextStyle(
                         fontWeight: FontWeight.w600,
-                        fontSize: 15,
+                        fontSize: 15.5,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: 3),
                     CountUp(
                       habits.totalXp,
                       format: (n) => '${_thousands(n)} XP in total',
-                      style: const TextStyle(color: muted, fontSize: 12),
+                      style: const TextStyle(
+                        color: muted,
+                        fontSize: 12,
+                        fontFeatures: tabularFigures,
+                      ),
                     ),
                   ],
                 ),
@@ -551,11 +545,20 @@ class ProgressScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          GlowBar(value: level.progress, colors: _goldBar),
+          GlowBar(
+            value: level.progress,
+            height: 6,
+            colors: _goldBar,
+            track: surfaceRecessed,
+          ),
           const SizedBox(height: 8),
           Text(
             '$xpToNext XP to Level ${level.level + 1} · ${levelTitle(level.level + 1)}',
-            style: const TextStyle(color: muted, fontSize: 11),
+            style: const TextStyle(
+              color: muted,
+              fontSize: 11.5,
+              fontFeatures: tabularFigures,
+            ),
           ),
           const SizedBox(height: 16),
           Container(
@@ -566,21 +569,22 @@ class ProgressScreen extends StatelessWidget {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  mystic.withValues(alpha: .14),
-                  mystic.withValues(alpha: .03),
+                  mystic.withValues(alpha: .16),
+                  const Color(0xff141122),
+                  surfaceRecessed,
                 ],
               ),
-              border: Border.all(color: mystic.withValues(alpha: .28)),
+              border: Border.all(color: mystic.withValues(alpha: .32)),
             ),
             child: Row(
               children: [
                 LivingFlame(
                   color: mystic,
-                  size: 54,
-                  intensity: .3,
+                  size: 56,
+                  intensity: .32,
                   icon: Icons.science_outlined,
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -590,16 +594,17 @@ class ProgressScreen extends StatelessWidget {
                         style: const TextStyle(
                           color: mystic,
                           fontSize: 10,
-                          letterSpacing: 1.6,
+                          letterSpacing: 1.8,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         rank.name,
-                        style: const TextStyle(
-                          fontSize: 16,
+                        style: serifStyle(
+                          fontSize: 21,
                           fontWeight: FontWeight.w600,
+                          height: 1.1,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -607,6 +612,7 @@ class ProgressScreen extends StatelessWidget {
                         value: rank.progress,
                         height: 5,
                         colors: _mysticBar,
+                        track: panel,
                         shimmer: rank.progress > .8,
                       ),
                       const SizedBox(height: 6),
@@ -614,7 +620,7 @@ class ProgressScreen extends StatelessWidget {
                         rank.nextName == null
                             ? 'The pinnacle of the pathway.'
                             : 'Digesting the potion · Sequence ${rank.sequence - 1}: ${rank.nextName}',
-                        style: const TextStyle(color: muted, fontSize: 11),
+                        style: const TextStyle(color: muted, fontSize: 11.5),
                       ),
                     ],
                   ),
@@ -630,38 +636,44 @@ class ProgressScreen extends StatelessWidget {
   Widget _recordsCard() {
     final records = [
       (
-        Icons.local_fire_department,
+        Icons.local_fire_department_rounded,
         ember,
         habits.longestStreak,
         'Longest streak',
         false,
       ),
       (
-        Icons.event_available,
+        Icons.event_available_rounded,
         sage,
         habits.longestGoalStreak,
         'Best goal run',
         false,
       ),
-      (Icons.flag_outlined, gold, habits.goalDays, 'Goal days', false),
-      (Icons.bolt, gold, habits.bestDayXp, 'Best day XP', false),
+      (Icons.flag_rounded, gold, habits.goalDays, 'Goal days', false),
+      (Icons.bolt_rounded, gold, habits.bestDayXp, 'Best day XP', false),
       (
         Icons.auto_stories_outlined,
-        gold,
+        skyBlue,
         habits.totalPages,
         'Pages read',
         false,
       ),
-      (Icons.done_all, gold, habits.totalChapters, 'Chapters', false),
-      (Icons.hourglass_bottom, mystic, habits.totalSeconds, 'Time read', true),
+      (Icons.done_all_rounded, sage, habits.totalChapters, 'Chapters', false),
       (
-        Icons.self_improvement,
+        Icons.hourglass_bottom_rounded,
+        mystic,
+        habits.totalSeconds,
+        'Time read',
+        true,
+      ),
+      (
+        Icons.self_improvement_rounded,
         mystic,
         habits.longestSession,
         'Longest sitting',
         true,
       ),
-      (Icons.task_alt, sage, habits.questDays, 'Quest days', false),
+      (Icons.task_alt_rounded, sage, habits.questDays, 'Quest days', false),
       (
         Icons.inventory_2_outlined,
         gold,
@@ -673,7 +685,7 @@ class ProgressScreen extends StatelessWidget {
       (Icons.ac_unit, frost, habits.freezesUsed, 'Freezes used', false),
     ];
     return ReaderPanel(
-      padding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
+      padding: const EdgeInsets.all(14),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final columns = constraints.maxWidth >= 480 ? 4 : 2;
@@ -685,37 +697,40 @@ class ProgressScreen extends StatelessWidget {
               for (final (icon, color, value, label, time) in records)
                 Container(
                   width: width,
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(13),
                   decoration: BoxDecoration(
                     color: _cellEmpty,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: _cellBorder),
+                    border: Border.all(color: strokeSubtle),
                   ),
-                  child: Row(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(icon, size: 20, color: color),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            CountUp(
-                              value,
-                              format: time ? formatDuration : _thousands,
-                              style: const TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            Text(
-                              label,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: muted,
-                                fontSize: 11,
-                              ),
-                            ),
-                          ],
+                      IconCapsule(
+                        icon,
+                        color: color,
+                        size: 30,
+                        iconSize: 16,
+                        radius: 9,
+                      ),
+                      const SizedBox(height: 10),
+                      CountUp(
+                        value,
+                        format: time ? formatDuration : _thousands,
+                        style: const TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: tabularFigures,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        label,
+                        maxLines: 2,
+                        style: const TextStyle(
+                          color: muted,
+                          fontSize: 11.5,
+                          height: 1.25,
                         ),
                       ),
                     ],
@@ -740,25 +755,46 @@ class ProgressScreen extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.bolt, color: gold, size: 20),
-              const SizedBox(width: 8),
+              const IconCapsule(
+                Icons.bolt_rounded,
+                color: gold,
+                size: 34,
+                iconSize: 18,
+              ),
+              const SizedBox(width: 10),
               const Expanded(
                 child: Text(
                   'XP earned',
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15),
                 ),
               ),
-              CountUp(
-                week.fold<int>(0, (sum, d) => sum + d.xp),
-                format: (n) => '$n XP',
-                style: const TextStyle(color: muted, fontSize: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: surfaceRecessed,
+                  borderRadius: BorderRadius.circular(50),
+                  border: Border.all(color: strokeSubtle),
+                ),
+                child: CountUp(
+                  week.fold<int>(0, (sum, d) => sum + d.xp),
+                  format: (n) => '$n XP',
+                  style: const TextStyle(
+                    color: gold,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: tabularFigures,
+                  ),
+                ),
               ),
             ],
           ),
           const SizedBox(height: 18),
           SizedBox(
-            height: 64 + MediaQuery.textScalerOf(context).scale(46),
+            height: 70 + MediaQuery.textScalerOf(context).scale(46),
             child: Stack(
               children: [
                 // Dashed goal line across the bars.
@@ -768,7 +804,7 @@ class ProgressScreen extends StatelessWidget {
                   bottom:
                       8 +
                       MediaQuery.textScalerOf(context).scale(18) +
-                      target / ceiling * 64,
+                      target / ceiling * 68,
                   child: Row(
                     children: [
                       for (var i = 0; i < 40; i++)
@@ -777,7 +813,7 @@ class ProgressScreen extends StatelessWidget {
                             height: 1,
                             margin: const EdgeInsets.symmetric(horizontal: 2),
                             color: i.isEven
-                                ? sage.withValues(alpha: .45)
+                                ? sage.withValues(alpha: .5)
                                 : Colors.transparent,
                           ),
                         ),
@@ -796,7 +832,11 @@ class ProgressScreen extends StatelessWidget {
                               week[i].xp == 0 ? '' : '${week[i].xp}',
                               style: TextStyle(
                                 fontSize: 10,
+                                fontWeight: week[i].today
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
                                 color: week[i].today ? gold : muted,
+                                fontFeatures: tabularFigures,
                               ),
                             ),
                             const SizedBox(height: 4),
@@ -812,18 +852,18 @@ class ProgressScreen extends StatelessWidget {
                                     ? (week[i].today
                                           ? _sageBar
                                           : [
-                                              sage.withValues(alpha: .4),
-                                              sage.withValues(alpha: .7),
+                                              sage.withValues(alpha: .42),
+                                              sage.withValues(alpha: .76),
                                             ])
                                     : (week[i].today
                                           ? _goldBar
                                           : [
-                                              gold.withValues(alpha: .25),
-                                              gold.withValues(alpha: .45),
+                                              gold.withValues(alpha: .28),
+                                              gold.withValues(alpha: .52),
                                             ]);
                                 return Container(
-                                  height: ((week[i].xp / ceiling * 64) * t)
-                                      .clamp(3.0, 64.0),
+                                  height: ((week[i].xp / ceiling * 68) * t)
+                                      .clamp(4.0, 68.0),
                                   margin: const EdgeInsets.symmetric(
                                     horizontal: 6,
                                   ),
@@ -833,7 +873,7 @@ class ProgressScreen extends StatelessWidget {
                                       end: Alignment.topCenter,
                                       colors: colors,
                                     ),
-                                    borderRadius: BorderRadius.circular(6),
+                                    borderRadius: BorderRadius.circular(8),
                                     boxShadow: week[i].today
                                         ? [
                                             BoxShadow(
@@ -867,7 +907,7 @@ class ProgressScreen extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           const Wrap(
             spacing: 18,
             runSpacing: 8,
@@ -878,6 +918,163 @@ class ProgressScreen extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _AchievementsPanel extends StatefulWidget {
+  const _AchievementsPanel({
+    required this.habits,
+    required this.unlocked,
+    required this.onTapAchievement,
+  });
+  final HabitStore habits;
+  final Set<String> unlocked;
+  final void Function(Achievement, bool) onTapAchievement;
+
+  @override
+  State<_AchievementsPanel> createState() => _AchievementsPanelState();
+}
+
+class _AchievementsPanelState extends State<_AchievementsPanel> {
+  AchievementCategory? _selectedCategory;
+
+  @override
+  Widget build(BuildContext context) {
+    final categories = _selectedCategory == null
+        ? AchievementCategory.values
+        : [_selectedCategory!];
+    return ReaderPanel(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          GlowBar(
+            value: widget.unlocked.length / achievements.length,
+            height: 7,
+            colors: _goldBar,
+            track: surfaceRecessed,
+            shimmer: true,
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            height: 34,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                _catPill('All', _selectedCategory == null, () {
+                  HapticFeedback.selectionClick();
+                  setState(() => _selectedCategory = null);
+                }),
+                for (final cat in AchievementCategory.values)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 6),
+                    child: _catPill(
+                      '${achievementCategoryLabels[cat]!} · ${achievements.where((a) => a.category == cat && widget.unlocked.contains(a.id)).length}',
+                      _selectedCategory == cat,
+                      () {
+                        HapticFeedback.selectionClick();
+                        setState(() => _selectedCategory = cat);
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          for (final category in categories) ...[
+            const SizedBox(height: 18),
+            _categoryHeader(category, widget.unlocked),
+            const SizedBox(height: 12),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                const gap = 8.0;
+                final columns = ((constraints.maxWidth + gap) / (72 + gap))
+                    .floor()
+                    .clamp(3, 8);
+                final width =
+                    (constraints.maxWidth - gap * (columns - 1)) / columns;
+                final inCategory = [
+                  for (final a in achievements)
+                    if (a.category == category) a,
+                ];
+                return Wrap(
+                  spacing: gap,
+                  runSpacing: 16,
+                  children: [
+                    for (var i = 0; i < inCategory.length; i++)
+                      PopIn(
+                        delay: 260 + (i * 35).clamp(0, 300),
+                        child: _AchievementBadge(
+                          achievement: inCategory[i],
+                          width: width,
+                          unlocked: widget.unlocked.contains(inCategory[i].id),
+                          progress:
+                              widget.habits.achievementProgress(inCategory[i]) /
+                              inCategory[i].target,
+                          onTap: () => widget.onTapAchievement(
+                            inCategory[i],
+                            widget.unlocked.contains(inCategory[i].id),
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _catPill(String label, bool selected, VoidCallback onTap) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(50),
+    child: AnimatedContainer(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 180),
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: selected ? gold.withValues(alpha: .16) : surfaceRecessed,
+        borderRadius: BorderRadius.circular(50),
+        border: Border.all(
+          color: selected ? gold.withValues(alpha: .48) : strokeSubtle,
+        ),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+          color: selected ? gold : muted,
+        ),
+      ),
+    ),
+  );
+
+  Widget _categoryHeader(AchievementCategory category, Set<String> unlocked) {
+    final inCategory = achievements.where((a) => a.category == category);
+    final count = inCategory.where((a) => unlocked.contains(a.id)).length;
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            achievementCategoryLabels[category]!,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
+          ),
+        ),
+        Text(
+          '$count/${inCategory.length}',
+          style: TextStyle(
+            color: count == inCategory.length ? gold : muted,
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+            fontFeatures: tabularFigures,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -911,7 +1108,7 @@ class StreakHero extends StatelessWidget {
 
     final (statusIcon, statusColor, statusText) = activeToday
         ? (
-            Icons.check_circle,
+            Icons.check_circle_rounded,
             sage,
             streak == 1
                 ? 'Streak started today — see you tomorrow'
@@ -919,184 +1116,255 @@ class StreakHero extends StatelessWidget {
           )
         : streak > 0
         ? (
-            Icons.schedule,
+            Icons.schedule_rounded,
             ember,
             hoursLeft <= 1
                 ? 'Less than an hour left to keep your streak'
                 : 'Read today to keep it · ${hoursLeft}h left',
           )
-        : (Icons.play_circle_outline, muted, 'Read a page to start a streak');
+        : (
+            Icons.play_circle_outline_rounded,
+            muted,
+            'Read a page to start a streak',
+          );
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+      margin: const EdgeInsets.only(bottom: 14),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(26),
         gradient: RadialGradient(
-          center: const Alignment(0, -.45),
-          radius: 1.1,
+          center: const Alignment(0, -.52),
+          radius: 1.15,
           colors: [
-            Color.lerp(panel, tier.color, streak > 0 ? .16 : .04)!,
+            Color.lerp(panelElevated, tier.color, streak > 0 ? .22 : .05)!,
             panel,
-            const Color(0xff121b22),
+            const Color(0xff0d121a),
           ],
-          stops: const [0, .55, 1],
+          stops: const [0, .52, 1],
         ),
         border: Border.all(
-          color: tier.color.withValues(alpha: streak > 0 ? .32 : .15),
+          color: tier.color.withValues(alpha: streak > 0 ? .36 : .16),
         ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x4d000000),
+            blurRadius: 24,
+            offset: Offset(0, 10),
+          ),
+        ],
       ),
-      child: Column(
-        children: [
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            alignment: WrapAlignment.center,
-            children: [
-              _Chip(
-                icon: Icons.local_fire_department,
-                color: tier.color,
-                label: tier.name.toUpperCase(),
-                tooltip:
-                    'Flame tiers: Spark 1+, Flame 7+ (+10% XP), Blaze 30+ (+20%), Inferno 100+ (+35%), Eternal 365+ (+50%)',
-              ),
-              if (tierBonus > 0)
-                _Chip(
-                  icon: Icons.bolt,
-                  color: gold,
-                  label: '+$tierBonus%',
-                  tooltip:
-                      'Your ${tier.name} flame adds $tierBonus% to all XP you earn.',
-                ),
-
-              _Chip(
-                icon: Icons.ac_unit,
-                color: frost,
-                label: '× ${habits.freezes}',
-                tooltip:
-                    'Streak freezes protect missed days automatically. Earn one every $freezeEveryStreak streak days, from chests or gold weeks (max $maxFreezes).',
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          TweenAnimationBuilder<double>(
-            key: ValueKey('flame-$streak-$activeToday'),
-            tween: Tween(begin: reduceMotion ? 1 : .7, end: 1),
-            duration: reduceMotion
-                ? Duration.zero
-                : const Duration(milliseconds: 900),
-            curve: Curves.elasticOut,
-            builder: (context, scale, child) =>
-                Transform.scale(scale: scale, child: child),
-            child: LivingFlame(
-              color: tier.color,
-              size: 124,
-              lit: streak > 0,
-              intensity: (streak / 100).clamp(.25, 1).toDouble(),
-              icon: activeToday || streak == 0
-                  ? Icons.local_fire_department
-                  : Icons.local_fire_department_outlined,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(26),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: CustomPaint(painter: _AuraRingsPainter(tier.color)),
             ),
-          ),
-          CountUp(
-            streak,
-            duration: const Duration(milliseconds: 1200),
-            style: const TextStyle(
-              fontSize: 64,
-              height: 1,
-              fontWeight: FontWeight.w300,
-              letterSpacing: -2,
-            ),
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'DAY STREAK',
-            style: TextStyle(
-              color: gold,
-              fontSize: 12,
-              letterSpacing: 2,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Pulse(
-            active: !activeToday && streak > 0,
-            color: ember,
-            radius: 50,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-              decoration: BoxDecoration(
-                color: statusColor.withValues(alpha: .10),
-                borderRadius: BorderRadius.circular(50),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+              child: Column(
                 children: [
-                  Icon(statusIcon, size: 15, color: statusColor),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      statusText,
-                      style: TextStyle(
-                        color: statusColor,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    alignment: WrapAlignment.center,
+                    children: [
+                      _Chip(
+                        icon: Icons.local_fire_department_rounded,
+                        color: tier.color,
+                        label: tier.name.toUpperCase(),
+                        tooltip:
+                            'Flame tiers: Spark 1+, Flame 7+ (+10% XP), Blaze 30+ (+20%), Inferno 100+ (+35%), Eternal 365+ (+50%)',
+                      ),
+                      if (tierBonus > 0)
+                        _Chip(
+                          icon: Icons.bolt_rounded,
+                          color: gold,
+                          label: '+$tierBonus%',
+                          tooltip:
+                              'Your ${tier.name} flame adds $tierBonus% to all XP you earn.',
+                        ),
+                      _Chip(
+                        icon: Icons.ac_unit,
+                        color: frost,
+                        label: '× ${habits.freezes}',
+                        tooltip:
+                            'Streak freezes protect missed days automatically. Earn one every $freezeEveryStreak streak days, from chests or gold weeks (max $maxFreezes).',
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  TweenAnimationBuilder<double>(
+                    key: ValueKey('flame-$streak-$activeToday'),
+                    tween: Tween(begin: reduceMotion ? 1 : .7, end: 1),
+                    duration: reduceMotion
+                        ? Duration.zero
+                        : const Duration(milliseconds: 900),
+                    curve: Curves.elasticOut,
+                    builder: (context, scale, child) =>
+                        Transform.scale(scale: scale, child: child),
+                    child: LivingFlame(
+                      color: tier.color,
+                      size: 118,
+                      lit: streak > 0,
+                      intensity: (streak / 100).clamp(.25, 1).toDouble(),
+                      icon: activeToday || streak == 0
+                          ? Icons.local_fire_department_rounded
+                          : Icons.local_fire_department_outlined,
+                    ),
+                  ),
+                  CountUp(
+                    streak,
+                    duration: const Duration(milliseconds: 1200),
+                    style: serifStyle(
+                      fontSize: 66,
+                      height: .96,
+                      fontWeight: FontWeight.w500,
+                      letterSpacing: -1.5,
+                      fontFeatures: tabularFigures,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'DAY STREAK',
+                    style: TextStyle(
+                      color: gold,
+                      fontSize: 11.5,
+                      letterSpacing: 2.2,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Pulse(
+                    active: !activeToday && streak > 0,
+                    color: ember,
+                    radius: 50,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: statusColor.withValues(alpha: .12),
+                        borderRadius: BorderRadius.circular(50),
+                        border: Border.all(
+                          color: statusColor.withValues(alpha: .26),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(statusIcon, size: 15, color: statusColor),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              statusText,
+                              style: TextStyle(
+                                color: statusColor,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: surfaceRecessed.withValues(alpha: .82),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: strokeSubtle),
+                    ),
+                    child: _WeekStrip(
+                      days: habits.calendarWeeks(1, now: now),
+                      color: tier.color,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          streak >= next
+                              ? ''
+                              : '${next - streak} ${next - streak == 1 ? 'day' : 'days'} to $next',
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: muted,
+                            fontSize: 11.5,
+                            fontFeatures: tabularFigures,
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        Icons.emoji_events_outlined,
+                        size: 14,
+                        color: tier.color,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        '$next-day milestone',
+                        style: TextStyle(
+                          color: tier.color,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: tabularFigures,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 7),
+                  GlowBar(
+                    value: span <= 0 ? 0 : (streak - previous) / span,
+                    height: 6,
+                    colors: [Color.lerp(tier.color, ink, .28)!, tier.color],
+                    track: surfaceRecessed,
+                  ),
+                  if (nextTier != null) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      '${nextTier.minDays - streak} more ${nextTier.minDays - streak == 1 ? 'day' : 'days'} to ${nextTier.name}'
+                      '${(tierXpBonus[nextTier.name] ?? 0) > 0 ? ' · +${tierXpBonus[nextTier.name]}% XP' : ''}',
+                      style: TextStyle(
+                        color: nextTier.color.withValues(alpha: .9),
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
-          ),
-          const SizedBox(height: 18),
-          _WeekStrip(
-            days: habits.calendarWeeks(1, now: now),
-            color: tier.color,
-          ),
-          const SizedBox(height: 18),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  streak >= next
-                      ? ''
-                      : '${next - streak} ${next - streak == 1 ? 'day' : 'days'} to $next',
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: muted, fontSize: 11),
-                ),
-              ),
-              Icon(Icons.emoji_events_outlined, size: 14, color: tier.color),
-              const SizedBox(width: 4),
-              Text(
-                '$next-day milestone',
-                style: TextStyle(
-                  color: tier.color,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          GlowBar(
-            value: span <= 0 ? 0 : (streak - previous) / span,
-            colors: [Color.lerp(tier.color, ink, .3)!, tier.color],
-          ),
-          if (nextTier != null) ...[
-            const SizedBox(height: 10),
-            Text(
-              '${nextTier.minDays - streak} more ${nextTier.minDays - streak == 1 ? 'day' : 'days'} to ${nextTier.name}'
-              '${(tierXpBonus[nextTier.name] ?? 0) > 0 ? ' · +${tierXpBonus[nextTier.name]}% XP' : ''}',
-              style: TextStyle(
-                color: nextTier.color.withValues(alpha: .9),
-                fontSize: 11,
-              ),
-            ),
           ],
-        ],
+        ),
       ),
     );
   }
+}
+
+class _AuraRingsPainter extends CustomPainter {
+  const _AuraRingsPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, 108);
+    final ring = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = .8;
+    canvas.drawCircle(center, 66, ring..color = color.withValues(alpha: .14));
+    canvas.drawCircle(center, 96, ring..color = color.withValues(alpha: .07));
+    canvas.drawCircle(center, 128, ring..color = color.withValues(alpha: .04));
+  }
+
+  @override
+  bool shouldRepaint(_AuraRingsPainter old) => old.color != color;
 }
 
 /// Today's mystery chest: locked until the goal is met, then pulsing to be
@@ -1115,7 +1383,7 @@ class _ChestCard extends StatelessWidget {
       now.day + 1,
     ).difference(now).inHours;
     final card = ReaderPanel(
-      margin: available ? EdgeInsets.zero : const EdgeInsets.only(bottom: 16),
+      margin: available ? EdgeInsets.zero : const EdgeInsets.only(bottom: 14),
       accent: available,
       padding: const EdgeInsets.all(16),
       child: InkWell(
@@ -1129,22 +1397,28 @@ class _ChestCard extends StatelessWidget {
         child: Row(
           children: [
             SizedBox(
-              width: 64,
-              height: 64,
+              width: 60,
+              height: 60,
               child: available
                   ? LightRays(
                       color: gold,
-                      size: 64,
+                      size: 60,
                       child: const Icon(
                         Icons.inventory_2_rounded,
                         color: gold,
-                        size: 36,
+                        size: 34,
                       ),
                     )
-                  : Icon(
-                      opened ? Icons.inventory_2_outlined : Icons.lock_outline,
-                      color: opened ? sage : _dim,
-                      size: 34,
+                  : Center(
+                      child: IconCapsule(
+                        opened
+                            ? Icons.inventory_2_outlined
+                            : Icons.lock_outline_rounded,
+                        color: opened ? sage : _dim,
+                        size: 46,
+                        iconSize: 22,
+                        radius: 14,
+                      ),
                     ),
             ),
             const SizedBox(width: 12),
@@ -1182,6 +1456,7 @@ class _ChestCard extends StatelessWidget {
                       value: habits.todayGoalProgress,
                       height: 5,
                       colors: _goldBar,
+                      track: surfaceRecessed,
                     ),
                   ],
                 ],
@@ -1194,7 +1469,7 @@ class _ChestCard extends StatelessWidget {
     );
     return available
         ? Padding(
-            padding: const EdgeInsets.only(bottom: 16),
+            padding: const EdgeInsets.only(bottom: 14),
             child: Pulse(child: Shine(child: card)),
           )
         : card;
@@ -1230,8 +1505,13 @@ class _WeeklyCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.emoji_events_outlined, color: gold, size: 20),
-              const SizedBox(width: 8),
+              const IconCapsule(
+                Icons.emoji_events_outlined,
+                color: gold,
+                size: 34,
+                iconSize: 18,
+              ),
+              const SizedBox(width: 10),
               const Expanded(
                 child: Text(
                   'Weekly challenge',
@@ -1242,25 +1522,30 @@ class _WeeklyCard extends StatelessWidget {
                 daysLeft <= 1 ? 'Ends tonight' : '$daysLeft days left',
                 style: TextStyle(
                   color: daysLeft <= 1 ? ember : muted,
-                  fontSize: 11,
+                  fontSize: 11.5,
                   fontWeight: FontWeight.w600,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 8),
           CountUp(
             c.xp,
             format: (n) => nextTier == null
                 ? '$n XP this week · gold reached'
                 : '$n XP this week · ${c.targets[nextTier] - n} to ${weeklyTiers[nextTier].name.toLowerCase()}',
-            style: const TextStyle(color: muted, fontSize: 12),
+            style: const TextStyle(
+              color: muted,
+              fontSize: 12,
+              fontFeatures: tabularFigures,
+            ),
           ),
           const SizedBox(height: 14),
           GlowBar(
             value: c.progress,
-            height: 10,
+            height: 9,
             colors: _goldBar,
+            track: surfaceRecessed,
             shimmer: c.claimableCount > 0,
             markers: [for (final t in c.targets) t / c.targets.last],
           ),
@@ -1283,14 +1568,14 @@ class _WeeklyCard extends StatelessWidget {
     final claimed = c.claimed.contains(i);
     final claimable = c.claimable(i);
     final content = Container(
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+      padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 6),
       decoration: BoxDecoration(
-        color: claimable ? tier.color.withValues(alpha: .14) : _cellEmpty,
+        color: claimable ? tier.color.withValues(alpha: .15) : _cellEmpty,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: claimable || claimed
               ? tier.color.withValues(alpha: .55)
-              : _cellBorder,
+              : strokeSubtle,
         ),
       ),
       child: Column(
@@ -1300,15 +1585,16 @@ class _WeeklyCard extends StatelessWidget {
             color: c.reached(i) ? tier.color : _dim,
             size: 24,
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 5),
           Text(
             tier.name,
             style: TextStyle(
-              color: c.reached(i) ? Colors.white : muted,
+              color: c.reached(i) ? inkText : muted,
               fontSize: 12,
               fontWeight: FontWeight.w600,
             ),
           ),
+          const SizedBox(height: 1),
           Text(
             claimed
                 ? 'Claimed'
@@ -1317,19 +1603,21 @@ class _WeeklyCard extends StatelessWidget {
                 : '${c.targets[i]} XP',
             style: TextStyle(
               color: claimable ? tier.color : muted,
-              fontSize: 10,
+              fontSize: 10.5,
               fontWeight: claimable ? FontWeight.w700 : FontWeight.w400,
+              fontFeatures: tabularFigures,
             ),
           ),
-          const SizedBox(height: 2),
+          const SizedBox(height: 3),
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
                 '+${tier.rewardXp} XP',
                 style: TextStyle(
-                  color: claimable ? Colors.white70 : muted,
+                  color: claimable ? inkText.withValues(alpha: .85) : muted,
                   fontSize: 10,
+                  fontFeatures: tabularFigures,
                 ),
               ),
               if (tier.freeze) ...[
@@ -1372,7 +1660,7 @@ class _JourneyCard extends StatelessWidget {
       child: Column(
         children: [
           for (var b = 0; b < books.length; b++) ...[
-            if (b > 0) const Divider(height: 30, color: _cellBorder),
+            if (b > 0) const Divider(height: 28, color: strokeSubtle),
             _book(books[b], pace),
           ],
         ],
@@ -1420,52 +1708,61 @@ class _JourneyCard extends StatelessWidget {
         ? 'Lord of the Mysteries'
         : 'Circle of Inevitability';
     final colors = book == 'lotm'
-        ? const [Color(0xff6f8f9a), Color(0xffb7d3dc)]
-        : const [Color(0xff9a6f86), Color(0xffe0b7cc)];
+        ? const [Color(0xff5b87a1), Color(0xffa7d2e8)]
+        : const [Color(0xffa05873), Color(0xffe7a8be)];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            Icon(
-              book == 'lotm'
-                  ? Icons.menu_book_rounded
-                  : Icons.hourglass_bottom_rounded,
-              color: colors.last,
-              size: 20,
-            ),
-            const SizedBox(width: 8),
+            BookCoverArt(book: book, width: 34, height: 46, compact: true),
+            const SizedBox(width: 12),
             Expanded(
               child: Text(
                 title,
-                style: const TextStyle(
+                style: serifStyle(
+                  fontSize: 18,
                   fontWeight: FontWeight.w600,
-                  fontSize: 14,
+                  height: 1.15,
                 ),
               ),
             ),
-            CountUp(
-              (fraction * 1000).round(),
-              format: (n) => '${(n / 10).toStringAsFixed(1)}%',
-              style: TextStyle(
-                color: colors.last,
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(
+                color: colors.last.withValues(alpha: .13),
+                borderRadius: BorderRadius.circular(50),
+                border: Border.all(color: colors.last.withValues(alpha: .28)),
+              ),
+              child: CountUp(
+                (fraction * 1000).round(),
+                format: (n) => '${(n / 10).toStringAsFixed(1)}%',
+                style: TextStyle(
+                  color: colors.last,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12,
+                  fontFeatures: tabularFigures,
+                ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         GlowBar(
           value: fraction,
           height: 8,
           colors: colors,
+          track: surfaceRecessed,
           markers: const [.25, .5, .75],
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         Text(
           '$count of $total chapters${volume == null ? '' : ' · $volume'}',
-          style: const TextStyle(fontSize: 12),
+          style: const TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w500,
+            fontFeatures: tabularFigures,
+          ),
         ),
         if (remaining > 0 && toMark > 0) ...[
           const SizedBox(height: 3),
@@ -1473,15 +1770,16 @@ class _JourneyCard extends StatelessWidget {
             '$toMark ${toMark == 1 ? 'chapter' : 'chapters'} to ${(nextMark * 100).round()}%',
             style: TextStyle(
               color: colors.last,
-              fontSize: 11,
+              fontSize: 11.5,
               fontWeight: FontWeight.w600,
+              fontFeatures: tabularFigures,
             ),
           ),
         ],
         const SizedBox(height: 3),
         Text(
           projection,
-          style: const TextStyle(color: muted, fontSize: 11, height: 1.4),
+          style: const TextStyle(color: muted, fontSize: 11.5, height: 1.4),
         ),
       ],
     );
@@ -1497,56 +1795,77 @@ class _InsightsCard extends StatelessWidget {
     final rows = [
       (
         Icons.calendar_today_outlined,
+        gold,
         'Active days',
         '${i.activeDays} of the last 30',
       ),
       (
-        Icons.bolt,
+        Icons.bolt_rounded,
+        ember,
         'Average active day',
         '${i.averageXp} XP · ${i.averageMinutes} min',
       ),
       (
-        Icons.wb_twilight,
+        Icons.wb_twilight_rounded,
+        mystic,
         'You read most in',
         i.favoritePeriod ?? 'Not enough data yet',
       ),
-      (Icons.event, 'Strongest day', i.bestWeekday ?? 'Not enough data yet'),
       (
-        Icons.speed,
+        Icons.event_rounded,
+        sage,
+        'Strongest day',
+        i.bestWeekday ?? 'Not enough data yet',
+      ),
+      (
+        Icons.speed_rounded,
+        skyBlue,
         'Recent pace',
         '${i.chaptersPerDay.toStringAsFixed(1)} chapters a day',
       ),
     ];
     return ReaderPanel(
-      padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
       child: Column(
         children: [
-          for (var r = 0; r < rows.length; r++)
+          for (var r = 0; r < rows.length; r++) ...[
+            if (r > 0) const Divider(height: 1, color: strokeSubtle),
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 7),
+              padding: const EdgeInsets.symmetric(vertical: 10),
               child: Row(
                 children: [
-                  Icon(rows[r].$1, size: 18, color: gold),
+                  IconCapsule(
+                    rows[r].$1,
+                    color: rows[r].$2,
+                    size: 32,
+                    iconSize: 16,
+                    radius: 10,
+                  ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Text(
-                      rows[r].$2,
-                      style: const TextStyle(color: muted, fontSize: 12),
-                    ),
-                  ),
-                  Flexible(
-                    child: Text(
-                      rows[r].$3,
-                      textAlign: TextAlign.right,
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          rows[r].$3,
+                          style: const TextStyle(color: muted, fontSize: 11.5),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          rows[r].$4,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: tabularFigures,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
             ),
+          ],
         ],
       ),
     );
@@ -1576,13 +1895,14 @@ class _Heatmap extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontWeight: FontWeight.w600,
-                  fontSize: 13,
+                  fontSize: 13.5,
+                  fontFeatures: tabularFigures,
                 ),
               ),
             ),
             Text(
               'Last $weeks weeks',
-              style: const TextStyle(color: muted, fontSize: 11),
+              style: const TextStyle(color: muted, fontSize: 11.5),
             ),
           ],
         ),
@@ -1615,7 +1935,7 @@ class _Heatmap extends StatelessWidget {
         const SizedBox(height: 12),
         Row(
           children: [
-            const Text('Less', style: TextStyle(color: muted, fontSize: 10)),
+            const Text('Less', style: TextStyle(color: muted, fontSize: 10.5)),
             const SizedBox(width: 6),
             for (final level in [0, 1, 2, 3, 4]) ...[
               Container(
@@ -1629,7 +1949,7 @@ class _Heatmap extends StatelessWidget {
               const SizedBox(width: 3),
             ],
             const SizedBox(width: 3),
-            const Text('More', style: TextStyle(color: muted, fontSize: 10)),
+            const Text('More', style: TextStyle(color: muted, fontSize: 10.5)),
           ],
         ),
       ],
@@ -1638,10 +1958,10 @@ class _Heatmap extends StatelessWidget {
 
   static Color _heatColor(int level) => switch (level) {
     0 => _cellEmpty,
-    1 => gold.withValues(alpha: .22),
-    2 => gold.withValues(alpha: .45),
-    3 => gold.withValues(alpha: .75),
-    _ => const Color(0xffffe2a3),
+    1 => gold.withValues(alpha: .24),
+    2 => gold.withValues(alpha: .48),
+    3 => gold.withValues(alpha: .78),
+    _ => const Color(0xffffe5a8),
   };
 
   Widget _heatCell(DayActivity day, int goal, double size) {
@@ -1658,9 +1978,9 @@ class _Heatmap extends StatelessWidget {
     final color = day.future
         ? Colors.transparent
         : day.state == DayState.frozen
-        ? frost.withValues(alpha: .55)
+        ? frost.withValues(alpha: .58)
         : day.state == DayState.repaired
-        ? sage.withValues(alpha: .55)
+        ? sage.withValues(alpha: .58)
         : _heatColor(level);
     return Tooltip(
       message: day.future
@@ -1671,9 +1991,9 @@ class _Heatmap extends StatelessWidget {
         height: size,
         decoration: BoxDecoration(
           color: color,
-          borderRadius: BorderRadius.circular(size * .25),
+          borderRadius: BorderRadius.circular(size * .28),
           border: day.future
-              ? Border.all(color: _cellBorder.withValues(alpha: .4))
+              ? Border.all(color: _cellBorder.withValues(alpha: .45))
               : null,
           boxShadow: level == 4
               ? [BoxShadow(color: gold.withValues(alpha: .4), blurRadius: 4)]
@@ -1702,14 +2022,15 @@ class _Chip extends StatelessWidget {
     child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: .12),
+        color: color.withValues(alpha: .13),
         borderRadius: BorderRadius.circular(50),
+        border: Border.all(color: color.withValues(alpha: .28)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 15, color: color),
-          const SizedBox(width: 6),
+          Icon(icon, size: 14, color: color),
+          const SizedBox(width: 5),
           Text(
             label,
             style: TextStyle(
@@ -1717,6 +2038,7 @@ class _Chip extends StatelessWidget {
               fontSize: 11,
               letterSpacing: 1,
               fontWeight: FontWeight.w700,
+              fontFeatures: tabularFigures,
             ),
           ),
         ],
@@ -1747,7 +2069,7 @@ class _WeekStrip extends StatelessWidget {
                     fontSize: 11,
                     fontWeight: day.key == today
                         ? FontWeight.w700
-                        : FontWeight.w400,
+                        : FontWeight.w500,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -1761,14 +2083,14 @@ class _WeekStrip extends StatelessWidget {
 
   Widget _dot(DayActivity day, bool isToday) {
     final (fill, icon, iconColor) = switch (day.state) {
-      DayState.active => (color, Icons.local_fire_department, ink),
+      DayState.active => (color, Icons.local_fire_department_rounded, ink),
       DayState.frozen => (frost, Icons.ac_unit, ink),
-      DayState.repaired => (sage, Icons.healing, ink),
-      DayState.none => (_cellEmpty, null, muted),
+      DayState.repaired => (sage, Icons.healing_rounded, ink),
+      DayState.none => (panel, null, muted),
     };
     return Container(
-      width: 34,
-      height: 34,
+      width: 32,
+      height: 32,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         color: day.future ? Colors.transparent : fill,
@@ -1780,9 +2102,12 @@ class _WeekStrip extends StatelessWidget {
               : (day.state == DayState.none ? _cellBorder : fill),
           width: isToday ? 2 : 1,
         ),
+        boxShadow: isToday && day.state == DayState.active
+            ? [BoxShadow(color: color.withValues(alpha: .35), blurRadius: 8)]
+            : null,
       ),
       alignment: Alignment.center,
-      child: icon == null ? null : Icon(icon, size: 17, color: iconColor),
+      child: icon == null ? null : Icon(icon, size: 16, color: iconColor),
     );
   }
 }
@@ -1794,39 +2119,38 @@ class _RescueCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final left = rescue.targetXp - rescue.currentXp;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.only(bottom: 14),
       child: Pulse(
         color: ember,
-        child: Container(
+        child: ReaderPanel(
+          margin: EdgeInsets.zero,
+          accent: true,
+          accentColor: ember,
           padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [const Color(0xff3a2622), panel],
-            ),
-            border: Border.all(color: ember.withValues(alpha: .35)),
-          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  const Icon(Icons.healing, color: ember, size: 22),
-                  const SizedBox(width: 10),
+                  const IconCapsule(
+                    Icons.healing_rounded,
+                    color: ember,
+                    size: 36,
+                    iconSize: 19,
+                  ),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       'Rescue your ${rescue.length}-day streak',
                       style: const TextStyle(
                         fontWeight: FontWeight.w600,
-                        fontSize: 15,
+                        fontSize: 15.5,
                       ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               Text(
                 'You missed ${rescue.gap.length} ${rescue.gap.length == 1 ? 'day' : 'days'} without a freeze. '
                 'Earn ${rescue.targetXp} XP today ($rescueGoalMultiplier× your goal) and the streak comes back. '
@@ -1837,13 +2161,19 @@ class _RescueCard extends StatelessWidget {
               GlowBar(
                 value: rescue.progress,
                 height: 8,
-                colors: const [Color(0xffb3622e), ember],
+                colors: const [Color(0xffb86122), ember],
+                track: surfaceRecessed,
                 shimmer: true,
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 7),
               Text(
                 '${rescue.currentXp}/${rescue.targetXp} XP · $left to go',
-                style: const TextStyle(color: ember, fontSize: 11),
+                style: const TextStyle(
+                  color: ember,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: tabularFigures,
+                ),
               ),
             ],
           ),
@@ -1860,7 +2190,8 @@ class _QuestsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ReaderPanel(
     accent: claimed,
-    padding: const EdgeInsets.fromLTRB(18, 16, 18, 14),
+    accentColor: sage,
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
     child: Column(
       children: [
         for (final quest in quests) ...[
@@ -1872,8 +2203,11 @@ class _QuestsCard extends StatelessWidget {
                 height: 36,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: (quest.done ? sage : gold).withValues(alpha: .12),
-                  borderRadius: BorderRadius.circular(10),
+                  color: (quest.done ? sage : gold).withValues(alpha: .14),
+                  borderRadius: BorderRadius.circular(11),
+                  border: Border.all(
+                    color: (quest.done ? sage : gold).withValues(alpha: .28),
+                  ),
                 ),
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 400),
@@ -1898,15 +2232,20 @@ class _QuestsCard extends StatelessWidget {
                           child: Text(
                             quest.title,
                             style: TextStyle(
-                              fontSize: 13,
+                              fontSize: 13.5,
                               fontWeight: FontWeight.w500,
-                              color: quest.done ? muted : Colors.white,
+                              color: quest.done ? muted : inkText,
                             ),
                           ),
                         ),
                         Text(
                           '${quest.current.clamp(0, quest.target)}/${quest.target}',
-                          style: const TextStyle(color: muted, fontSize: 11),
+                          style: const TextStyle(
+                            color: muted,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: tabularFigures,
+                          ),
                         ),
                       ],
                     ),
@@ -1915,6 +2254,7 @@ class _QuestsCard extends StatelessWidget {
                       value: quest.progress,
                       height: 5,
                       colors: quest.done ? _sageBar : _goldBar,
+                      track: surfaceRecessed,
                     ),
                   ],
                 ),
@@ -1923,23 +2263,37 @@ class _QuestsCard extends StatelessWidget {
           ),
           const SizedBox(height: 14),
         ],
-        Row(
-          children: [
-            Icon(
-              claimed ? Icons.redeem : Icons.card_giftcard_outlined,
-              size: 18,
-              color: claimed ? sage : muted,
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          decoration: BoxDecoration(
+            color: claimed ? sage.withValues(alpha: .10) : surfaceRecessed,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: claimed ? sage.withValues(alpha: .28) : strokeSubtle,
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                claimed
-                    ? 'All quests done · +$questBonusXp XP bonus earned'
-                    : 'Finish all three for a +$questBonusXp XP bonus · new quests tomorrow',
-                style: TextStyle(color: claimed ? sage : muted, fontSize: 11),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                claimed ? Icons.redeem_rounded : Icons.card_giftcard_outlined,
+                size: 17,
+                color: claimed ? sage : muted,
               ),
-            ),
-          ],
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  claimed
+                      ? 'All quests done · +$questBonusXp XP bonus earned'
+                      : 'Finish all three for a +$questBonusXp XP bonus · new quests tomorrow',
+                  style: TextStyle(
+                    color: claimed ? sage : muted,
+                    fontSize: 11.5,
+                    fontWeight: claimed ? FontWeight.w600 : FontWeight.w400,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     ),
@@ -1963,7 +2317,7 @@ class _StreakGrid extends StatelessWidget {
       children: [
         Text(
           range,
-          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
         ),
         const SizedBox(height: 12),
         Row(
@@ -1973,7 +2327,11 @@ class _StreakGrid extends StatelessWidget {
                 child: Center(
                   child: Text(
                     label,
-                    style: const TextStyle(color: muted, fontSize: 10),
+                    style: const TextStyle(
+                      color: muted,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ),
@@ -1997,11 +2355,11 @@ class _StreakGrid extends StatelessWidget {
           ),
         const SizedBox(height: 8),
         const Wrap(
-          spacing: 16,
+          spacing: 14,
           runSpacing: 8,
           children: [
             _Legend(color: gold, label: 'Goal met'),
-            _Legend(color: Color(0xff7a6c4c), label: 'Read'),
+            _Legend(color: Color(0xff7e6b44), label: 'Read'),
             _Legend(color: frost, label: 'Freeze'),
             _Legend(color: sage, label: 'Rescued'),
             _Legend(color: _cellBorder, label: 'Missed'),
@@ -2015,12 +2373,12 @@ class _StreakGrid extends StatelessWidget {
     final (color, border, textColor) = switch (day.state) {
       DayState.active when day.goalMet => (gold, gold, ink),
       DayState.active => (
-        const Color(0xff7a6c4c),
-        const Color(0xff7a6c4c),
-        Colors.white,
+        const Color(0xff7e6b44),
+        const Color(0xff7e6b44),
+        inkText,
       ),
-      DayState.frozen => (frost.withValues(alpha: .8), frost, ink),
-      DayState.repaired => (sage.withValues(alpha: .8), sage, ink),
+      DayState.frozen => (frost.withValues(alpha: .82), frost, ink),
+      DayState.repaired => (sage.withValues(alpha: .82), sage, ink),
       DayState.none => (_cellEmpty, _cellBorder, muted),
     };
     final today = day.key == dateKey(DateTime.now());
@@ -2040,10 +2398,10 @@ class _StreakGrid extends StatelessWidget {
           height: 32,
           decoration: BoxDecoration(
             color: day.future ? Colors.transparent : color,
-            borderRadius: BorderRadius.circular(9),
+            borderRadius: BorderRadius.circular(10),
             border: Border.all(
               color: today
-                  ? Colors.white.withValues(alpha: .8)
+                  ? inkText.withValues(alpha: .85)
                   : day.future
                   ? _cellBorder.withValues(alpha: .5)
                   : border,
@@ -2054,18 +2412,19 @@ class _StreakGrid extends StatelessWidget {
           child: switch (day.state) {
             DayState.frozen => const Icon(Icons.ac_unit, size: 15, color: ink),
             DayState.repaired => const Icon(
-              Icons.healing,
+              Icons.healing_rounded,
               size: 15,
               color: ink,
             ),
             _ => Text(
               '${day.date.day}',
               style: TextStyle(
-                fontSize: 10,
+                fontSize: 10.5,
                 color: day.future ? _dim : textColor,
                 fontWeight: day.state == DayState.active
                     ? FontWeight.w700
-                    : FontWeight.w400,
+                    : FontWeight.w500,
+                fontFeatures: tabularFigures,
               ),
             ),
           },
@@ -2084,11 +2443,11 @@ class _Legend extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     children: [
       Container(
-        width: 12,
-        height: 12,
+        width: 11,
+        height: 11,
         decoration: BoxDecoration(
           color: color,
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(3.5),
         ),
       ),
       const SizedBox(width: 6),
@@ -2109,6 +2468,7 @@ class _NextAchievementTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListTile(
     onTap: onTap,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
     leading: _BadgeIcon(achievement: achievement, unlocked: false, size: 42),
     title: Text(
       achievement.title,
@@ -2123,6 +2483,7 @@ class _NextAchievementTile extends StatelessWidget {
               value: current / achievement.target,
               height: 5,
               colors: _goldBar,
+              track: surfaceRecessed,
             ),
           ),
           const SizedBox(width: 10),
@@ -2131,7 +2492,11 @@ class _NextAchievementTile extends StatelessWidget {
                     achievement.metric == 'longestSession'
                 ? '${formatDuration(current)}/${formatDuration(achievement.target)}'
                 : '${_thousands(current)}/${_thousands(achievement.target)}',
-            style: const TextStyle(color: muted, fontSize: 11),
+            style: const TextStyle(
+              color: muted,
+              fontSize: 11,
+              fontFeatures: tabularFigures,
+            ),
           ),
         ],
       ),
@@ -2158,7 +2523,7 @@ class _BadgeIcon extends StatelessWidget {
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
-                gold.withValues(alpha: .26),
+                gold.withValues(alpha: .30),
                 gold.withValues(alpha: .08),
               ],
             )
@@ -2166,13 +2531,16 @@ class _BadgeIcon extends StatelessWidget {
       color: unlocked ? null : _cellEmpty,
       borderRadius: BorderRadius.circular(size * .3),
       border: Border.all(
-        color: unlocked ? gold.withValues(alpha: .5) : _cellBorder,
+        color: unlocked ? gold.withValues(alpha: .55) : strokeSubtle,
       ),
+      boxShadow: unlocked
+          ? [BoxShadow(color: gold.withValues(alpha: .16), blurRadius: 10)]
+          : null,
     ),
     alignment: Alignment.center,
     child: Icon(
       achievement.icon,
-      size: size * .45,
+      size: size * .44,
       color: unlocked ? gold : _dim,
     ),
   );
@@ -2221,7 +2589,7 @@ class _AchievementBadge extends StatelessWidget {
                     child: CircleAvatar(
                       radius: 9,
                       backgroundColor: panel,
-                      child: Icon(Icons.lock, size: 11, color: _dim),
+                      child: Icon(Icons.lock_rounded, size: 10.5, color: _dim),
                     ),
                   ),
               ],
@@ -2232,9 +2600,10 @@ class _AchievementBadge extends StatelessWidget {
               maxLines: 2,
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 10,
+                fontSize: 10.5,
                 height: 1.3,
-                color: unlocked ? Colors.white : muted,
+                fontWeight: unlocked ? FontWeight.w500 : FontWeight.w400,
+                color: unlocked ? inkText : muted,
               ),
             ),
             if (!unlocked && progress > 0) ...[
@@ -2245,6 +2614,7 @@ class _AchievementBadge extends StatelessWidget {
                   value: progress.clamp(0, 1).toDouble(),
                   height: 3,
                   colors: _goldBar,
+                  track: surfaceRecessed,
                 ),
               ),
             ],
@@ -2269,6 +2639,7 @@ class StreakCelebrationDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tier = streakTier(days);
+    final accent = repaired ? sage : tier.color;
     final next = nextStreakMilestone(days);
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return Stack(
@@ -2281,13 +2652,30 @@ class StreakCelebrationDialog extends StatelessWidget {
           ),
         ),
         Dialog(
-          backgroundColor: panel,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(28),
-            side: BorderSide(color: tier.color.withValues(alpha: .4)),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 28, 24, 16),
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(28),
+              gradient: RadialGradient(
+                center: const Alignment(0, -.7),
+                radius: 1.2,
+                colors: [
+                  Color.lerp(panelElevated, accent, .18)!,
+                  panel,
+                  const Color(0xff0d121a),
+                ],
+              ),
+              border: Border.all(color: accent.withValues(alpha: .42)),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x88000000),
+                  blurRadius: 32,
+                  offset: Offset(0, 16),
+                ),
+              ],
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -2300,34 +2688,35 @@ class StreakCelebrationDialog extends StatelessWidget {
                   builder: (context, scale, child) =>
                       Transform.scale(scale: scale, child: child),
                   child: LightRays(
-                    color: repaired ? sage : tier.color,
+                    color: accent,
                     size: 190,
                     child: LivingFlame(
-                      color: repaired ? sage : tier.color,
-                      size: 132,
+                      color: accent,
+                      size: 130,
                       intensity: 1,
                       icon: repaired
-                          ? Icons.healing
-                          : Icons.local_fire_department,
+                          ? Icons.healing_rounded
+                          : Icons.local_fire_department_rounded,
                     ),
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 Text(
                   '$days',
-                  style: const TextStyle(
-                    fontSize: 56,
+                  style: serifStyle(
+                    fontSize: 60,
                     height: 1,
-                    fontWeight: FontWeight.w300,
+                    fontWeight: FontWeight.w500,
+                    fontFeatures: tabularFigures,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 6),
                 Text(
                   repaired ? 'STREAK RESCUED' : 'DAY STREAK',
                   style: TextStyle(
-                    color: repaired ? sage : tier.color,
-                    fontSize: 12,
-                    letterSpacing: 2,
+                    color: accent,
+                    fontSize: 11.5,
+                    letterSpacing: 2.2,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -2345,9 +2734,10 @@ class StreakCelebrationDialog extends StatelessWidget {
                     height: 1.5,
                   ),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: 20),
                 SizedBox(
                   width: double.infinity,
+                  height: 48,
                   child: FilledButton(
                     onPressed: () => Navigator.pop(context),
                     child: const Text('Keep reading'),

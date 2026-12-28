@@ -47,8 +47,8 @@ class GlowBar extends StatefulWidget {
     super.key,
     required this.value,
     this.height = 6,
-    this.colors = const [Color(0xffb89a5c), Color(0xffd8bd82)],
-    this.track = const Color(0xff2b3842),
+    this.colors = const [Color(0xffb69148), Color(0xffe2c27d)],
+    this.track = const Color(0xff1a2433),
     this.shimmer = false,
     this.markers = const [],
   });
@@ -168,7 +168,7 @@ class _BarPainter extends CustomPainter {
       final x = size.width * m.clamp(0, 1);
       canvas.drawRect(
         Rect.fromLTWH(x - 1, 0, 2, size.height),
-        Paint()..color = const Color(0xff0c1319).withValues(alpha: .7),
+        Paint()..color = const Color(0xff090c11).withValues(alpha: .75),
       );
     }
   }
@@ -185,8 +185,8 @@ class GlowRing extends StatelessWidget {
     required this.value,
     required this.size,
     this.stroke = 9,
-    this.colors = const [Color(0xffb89a5c), Color(0xffffe2a3)],
-    this.track = const Color(0xff2b3842),
+    this.colors = const [Color(0xffb69148), Color(0xffffe5a8)],
+    this.track = const Color(0xff1a2433),
     this.child,
   });
   final double value;
@@ -636,7 +636,7 @@ class Pulse extends StatefulWidget {
   const Pulse({
     super.key,
     required this.child,
-    this.color = const Color(0xffd8bd82),
+    this.color = const Color(0xffe2c27d),
     this.active = true,
     this.radius = 24,
   });

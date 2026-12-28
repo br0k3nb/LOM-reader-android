@@ -8,6 +8,7 @@ mkdir -p assets/brand
 cp branding/seer.webp assets/brand/seer.webp
 cp branding/google_g.png assets/brand/google_g.png
 cp branding/Roboto*.ttf assets/brand/
+cp branding/CrimsonPro*.ttf assets/brand/
 cp reader/source/fonts/* assets/fonts/
 cp reader/source/lib/meta.json assets/meta.json
 cp LICENSE.md assets/license.md
